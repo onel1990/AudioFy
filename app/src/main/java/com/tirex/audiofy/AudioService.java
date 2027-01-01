@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
 import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -63,6 +64,8 @@ public final class AudioService extends Service implements AudioEngine.Callback 
     private long posMs = 0;
     private long durationMs = 0;
     private int sourceSampleRate = 0;
+    private long artSongId = -1;
+    private Bitmap art;
 
     private AudioEngine engine;
     private Prefs prefs;
@@ -241,6 +244,11 @@ public final class AudioService extends Service implements AudioEngine.Callback 
         prepared = false;
         posMs = 0;
         durationMs = s.durationMs;
+        if (s.id != artSongId) {
+            artSongId = s.id;
+            art = null;
+            loadArtwork(s);
+        }
         engine.setSource(s.uri);
         if (autoPlay) {
             playing = true;
@@ -348,6 +356,8 @@ public final class AudioService extends Service implements AudioEngine.Callback 
         orderPos = 0;
         posMs = 0;
         durationMs = 0;
+        artSongId = -1;
+        art = null;
         if (session != null) {
             session.setMetadata(null);
             session.setPlaybackState(new PlaybackState.Builder()
@@ -494,8 +504,26 @@ public final class AudioService extends Service implements AudioEngine.Callback 
         prepared = true;
         sourceSampleRate = sampleRate;
         if (dur > 0) durationMs = dur;
+        Library.Song cur = current();
+        if (art == null && cur != null && cur.id == artSongId) loadArtwork(cur);
         updateSession();
         notifyListener();
+    }
+
+    private void loadArtwork(final Library.Song song) {
+        if (song == null || song.id != artSongId) return;
+        ArtLoader.loadAsync(this, song, 512, new ArtLoader.Callback() {
+            @Override
+            public void onBitmap(Bitmap b) {
+                if (b == null) return;
+                Library.Song cur = current();
+                if (cur == null || cur.id != song.id) return;
+                art = b;
+                updateSession();
+                updateNotification();
+                notifyListener();
+            }
+        });
     }
 
     @Override
@@ -548,10 +576,10 @@ public final class AudioService extends Service implements AudioEngine.Callback 
                                     }
                                     break;
                                 case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
-                                    engine.setVolume(0.25f);
+                                    engine.setVolume(prefs.volume() * 0.25f);
                                     break;
                                 case AudioManager.AUDIOFOCUS_GAIN:
-                                    engine.setVolume(1f);
+                                    engine.setVolume(prefs.volume());
                                     if (resumeOnFocus) {
                                         resumeOnFocus = false;
                                         play();
@@ -581,13 +609,16 @@ public final class AudioService extends Service implements AudioEngine.Callback 
                     .build());
             return;
         }
-        MediaMetadata md = new MediaMetadata.Builder()
+        MediaMetadata.Builder mb = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, s.title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, s.displayArtist())
                 .putString(MediaMetadata.METADATA_KEY_ALBUM, s.displayAlbum())
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, Math.max(durationMs, s.durationMs))
-                .build();
-        session.setMetadata(md);
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, Math.max(durationMs, s.durationMs));
+        if (art != null) {
+            mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+            mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
+        }
+        session.setMetadata(mb.build());
         long actions = PlaybackState.ACTION_PLAY
                 | PlaybackState.ACTION_PAUSE
                 | PlaybackState.ACTION_PLAY_PAUSE
@@ -639,6 +670,7 @@ public final class AudioService extends Service implements AudioEngine.Callback 
                 .setShowWhen(false)
                 .setOnlyAlertOnce(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
+        if (art != null) b.setLargeIcon(art);
         b.addAction(new Notification.Action.Builder(
                 Icon.createWithResource(this, R.drawable.ic_prev), "Previous", svcPi(ACTION_PREV)).build());
         b.addAction(new Notification.Action.Builder(

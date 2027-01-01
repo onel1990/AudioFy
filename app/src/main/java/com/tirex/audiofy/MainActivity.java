@@ -365,6 +365,15 @@ public final class MainActivity extends Activity implements AudioService.Listene
         return g;
     }
 
+    private String appVersion() {
+        try {
+            String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     private AudioService s() {
         if (svc == null) {
             svc = AudioService.get();
@@ -1741,7 +1750,8 @@ public final class MainActivity extends Activity implements AudioService.Listene
 
         // ---- About
         col.addView(groupLabel("ABOUT"));
-        col.addView(Ui.text(this, "AudioFy 1.0", 15, cs.textPrimary, true));
+        String ver = appVersion();
+        col.addView(Ui.text(this, ver.isEmpty() ? "AudioFy" : "AudioFy " + ver, 15, cs.textPrimary, true));
         TextView ab = Ui.text(this,
                 "Local music player · YouTube Music style · Java · HRA 32-bit float engine, crossfeed and 432 Hz tuning.",
                 13, cs.textSecondary, false);

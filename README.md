@@ -74,4 +74,13 @@ Copy the APK to the device and tap it in the Files app (or `adb install -r Audio
 Permissions: `READ_MEDIA_AUDIO` (or `READ_EXTERNAL_STORAGE` on Android ≤ 12),
 `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`.
 
-Package: `com.tirex.audiofy` · minSdk 26 · targetSdk 36
+Package: `com.tirex.audiofy` · version 1.0.2 · minSdk 26 · targetSdk 36
+
+## Changelog
+
+- **1.0.2** — Album art on the lock screen / media controls and as the notification
+  large icon; audio focus duck/restore now respects the player volume; `versionCode 3`.
+- **1.0.1** — Settings About row reads the app version from the package
+  (`versionCode 2`).
+- **1.0** — First release: HRA 32-bit float engine, crossfeed, 432 Hz tuning,
+  Home / Explore / Library, search, queue, mini player.
